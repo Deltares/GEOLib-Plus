@@ -22,7 +22,7 @@ from geolib_plus.cpt_utils import (
 
 class InterpretationMethod(IntEnum):
     ROBERTSON = 1
-    LENGKEEK_2022 = 2
+    LENGKEEK_2024 = 2
 
 
 class UnitWeightMethod(IntEnum):
@@ -230,7 +230,7 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
         Lithology calculation.
 
         """
-        if self.interpretation_method == InterpretationMethod.LENGKEEK_2022:
+        if self.interpretation_method == InterpretationMethod.LENGKEEK_2024:
             model_name = "Lengkeek2024"
             self.soil_types(model_name=model_name)
             x = self.data.friction / self.data.qt * 100  # Rf
@@ -242,6 +242,7 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
             y[y <= 1.0] = 1.0
             y[y >= 1000.0] = 1000.0
             lithology, points = self.lithology(x=x, y=y)
+            
         elif self.interpretation_method == InterpretationMethod.ROBERTSON:
             model_name = "Robertson"
             # call object
@@ -251,7 +252,8 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
             )
         else:
             raise ValueError("Interpretation method not recognized")
-            # assign to variables
+        
+        # assign to variables
         self.data.lithology = lithology
         self.data.litho_points = points
 
@@ -388,7 +390,7 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
         qcdq = self.data.qt * Cq0
 
         # identify the class from NEN table
-        classification = NEN_classification()
+        classification = NEN_classification(self.interpretation_method.value)
         classification.soil_types()
         NEN_result = classification.information(qcdq, self.data.lithology)
 
@@ -468,10 +470,12 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
                 pwp_stress.append(
                     (height_of_water_column + measurement_depth) * self.data.g
                 )
+        # add pwp_stress attribute
+        self.data.pwp_stress = np.array(pwp_stress)
         # compute total stress
         self.data.total_stress = total_vertical_stress
         # compute effective stress
-        self.data.effective_stress = self.data.total_stress - pwp_stress
+        self.data.effective_stress = self.data.total_stress - self.data.pwp_stress
         # if effective stress is negative -> effective stress = 0
         self.data.effective_stress[self.data.effective_stress <= 0] = 0
 
@@ -532,6 +536,24 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
         Q[Q <= 1.0] = 1.0
         F[F <= 0.1] = 0.1
         Q[Q >= 1000.0] = 1000.0
+
+        # If Q or F have NaN values in the array, replace it with the next value in the array
+        # ---- Q ----
+        nan_idx = np.isnan(Q)
+        for i in np.where(nan_idx)[0]:
+            if i < len(Q) - 1 and not np.isnan(Q[i + 1]):
+                Q[i] = Q[i + 1]
+            elif i > 0 and not np.isnan(Q[i - 1]):
+                Q[i] = Q[i - 1]
+
+        # ---- F ----
+        nan_idx = np.isnan(F)
+        for i in np.where(nan_idx)[0]:
+            if i < len(F) - 1 and not np.isnan(F[i + 1]):
+                F[i] = F[i + 1]
+            elif i > 0 and not np.isnan(F[i - 1]):
+                F[i] = F[i - 1]
+
         # The new Lengkeek 2022 suggests values up to 20 in RF
         if self.unitweightmethod == UnitWeightMethod.LENGKEEK_2022:
             F[F >= 20.0] = 20.0
@@ -826,7 +848,8 @@ class RobertsonCptInterpretation(AbstractInterpretationMethod, BaseModel):
         # qt = qc + u2 * (1 - a)
 
         self.data.qt = self.data.tip + self.data.water * (1 - self.data.a)
-        self.data.qt[self.data.qt <= 0] = 0
+        #TODO: I changed this from qt = 0 to qt = 0.01 to avoid zero values in qt
+        self.data.qt[self.data.qt <= 0] = 0.01
 
     def relative_density_calc(
         self,

@@ -14,38 +14,71 @@ from pydantic import BaseModel
 # import packages
 from .cpt_utils import resource_path
 
-
+#TODO: Bruno helped me update this class to map Lengkeek also to NEN lithologies.
 class NEN_classification(BaseModel):
     """
     NEN 9997 soil classification.
 
     """
-
+    interpretation_method: int
     soil_types_list: List = []
-    map_dict: Dict[int, List[List[Union[str, List[str]]]]] = {
-        1: [
-            ["Veen", "Leem"],
-            [
-                ["Niet voorbelast", "Matig voorbelast"],
-                ["Zwak zandig", "Sterk zandig"],
-            ],
-        ],
-        2: [["Klei"], [["Organisch"]]],
-        3: [["Klei"], [["Schoon", "Zwak zandig"]]],
-        4: [["Zand", "Klei"], [["Sterk siltig, kleiig"], ["Sterk zandig"]]],
-        5: [["Zand"], [["Zwak siltig, kleiig"]]],
-        6: [["Zand"], [["Schoon"]]],
-        7: [["Grind"], [["Zwak siltig"]]],
-        8: [["Grind"], [["Sterk siltig"]]],
-        9: [["Grind"], [["Zwak siltig"]]],
-    }
+    map_dict: Dict[int, List[List[Union[str, List[str]]]]] = {}
+
+    def __init__(self, interpretation_method: int) -> None:
+
+        super().__init__(interpretation_method=interpretation_method)
+
+        if interpretation_method == 1:
+            # for interpretation method 1: Robertson
+            self.map_dict: Dict[int, List[List[Union[str, List[str]]]]] = {
+                1: [
+                    ["Veen", "Leem"],
+                    [
+                        ["Niet voorbelast", "Matig voorbelast"],
+                        ["Zwak zandig", "Sterk zandig"],
+                    ],
+                ],
+                2: [["Klei"], [["Organisch"]]],
+                3: [["Klei"], [["Schoon", "Zwak zandig"]]],
+                4: [["Zand", "Klei"], [["Sterk siltig, kleiig"], ["Sterk zandig"]]],
+                5: [["Zand"], [["Zwak siltig, kleiig"]]],
+                6: [["Zand"], [["Schoon"]]],
+                7: [["Grind"], [["Zwak siltig"]]],
+                8: [["Grind"], [["Sterk siltig"]]],
+                9: [["Grind"], [["Zwak siltig"]]],
+            }
+
+        elif interpretation_method == 2:
+            # for interpretation method 1: Lengkeek
+            self.map_dict: Dict[int, List[List[Union[str, List[str]]]]] = {
+                1: [
+                    ["Veen", "Leem"],
+                    [
+                        ["Niet voorbelast", "Matig voorbelast"],
+                        ["Zwak zandig", "Sterk zandig"],
+                    ],
+                ],
+                2: [["Klei"], [["Organisch"]]],
+                3: [["Klei"], [["Organisch"]]],
+                4: [["Klei"], [["Schoon", "Zwak zandig"]]],
+                5: [["Zand", "Klei"], [["Sterk siltig, kleiig"], ["Sterk zandig"]]],
+                6: [["Zand"], [["Zwak siltig, kleiig"]]],
+                7: [["Zand"], [["Schoon"]]],
+                8: [["Grind"], [["Zwak siltig"]]],
+                9: [["Grind"], [["Sterk siltig"]]],
+                10: [["Grind"], [["Zwak siltig"]]],
+            }
+
 
     def define_lithology_list(self, lithology: List) -> List[List[Union[str, List[str]]]]:
+        
+        
         return [
             self.map_dict[int(lit)]
             for lit in lithology
             if int(lit) in self.map_dict.keys()
         ]
+    
 
     def soil_types(
         self, path_shapefile: Path = Path("resources"), model_name: str = "NEN9997.json"
@@ -87,7 +120,6 @@ class NEN_classification(BaseModel):
 
         # determine into which soil type the point is
         for idx in range(len(qcdq)):
-
             # main name of soil family
             names = new_lit[idx][0]
 

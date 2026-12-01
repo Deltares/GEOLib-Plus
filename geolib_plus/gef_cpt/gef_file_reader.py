@@ -160,7 +160,11 @@ class GefFileReader(CptReader):
                 code_string=r"#MEASUREMENTVAR= 13", data=gef_string
             )
             # Get the pre-drill depth
-            predrilled_z = float(gef_string[idx_measurementvar].split(",")[1])
+            predrilled_z = gef_string[idx_measurementvar].split(",")[1]
+            if "-" in predrilled_z:
+                predrilled_z = 0.0
+            else:
+                predrilled_z = float(predrilled_z)
         else:
             penetration_length = np.array(penetration_length)
             predrilled_z = min(penetration_length[penetration_length >= 0])

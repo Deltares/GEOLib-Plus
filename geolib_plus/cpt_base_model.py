@@ -37,6 +37,7 @@ class AbstractCPT(BaseModel):
     name: Optional[str] = None
     rho: Optional[Iterable] = None
     total_stress: Optional[Iterable] = None
+    pwp_stress: Optional[Iterable] = None
     effective_stress: Optional[Iterable] = None
     pwp: Optional[Iterable] = None
     qt: Optional[Iterable] = None

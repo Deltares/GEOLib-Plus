@@ -41,10 +41,21 @@ def n_iter(
 
     # convergence of n
     Cn = (Pa / np.array(sigma_eff)) ** n
-
+    # We have a problem because we forced the sigma_eff to be 0 at the start. This means that now we get INF values
+    # when we devide by zero. Then later in the process when calculating the Q, inf * 0 = NaN
+    # To avoid this we replace the inf values with the next value in the array
+    # If Cn has inf values, replace with the next value in the array
+    Cn = ceil_value(Cn, np.inf)
     Q = ((np.array(qt) - np.array(sigma_tot)) / Pa) * Cn
     F = (np.array(friction_nb) / (np.array(qt) - np.array(sigma_tot))) * 100
-
+    # Here we have the same problem as above, replace the nan values with the next value in the array
+    # Find indices of non-nan values
+    mask = ~np.isnan(F)
+    idx = np.where(mask, np.arange(len(F)), 0)
+    # Propagate the next valid index *backward* (so nan gets next value)
+    idx = np.maximum.accumulate(idx[::-1])[::-1]
+    F = F[idx]
+    
     # Q and F cannot be negative. if negative, log10 will be infinite.
     # These values are limited by the contours of soil behaviour of Robertson
     Q[Q <= 1.0] = 1.0
@@ -56,6 +67,16 @@ def n_iter(
 
     n = 0.381 * IC + 0.05 * (sigma_eff / Pa) - 0.15
     n[n > 1.0] = 1.0
+    
+    # if any element inside n is NaN, replace if with the next value in the array
+    n = ceil_value(n, np.nan)
+    
+    # check for NaN
+    if np.any(np.isnan(n)):
+        sys.exit(
+            "Error in the computation of the stress exponent n. Check the input values of qt, fs, sigma_eff and sigma_tot"
+        )
+    
     return n
 
 
